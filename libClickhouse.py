@@ -4,7 +4,26 @@ import clickhouse_connect
 class ClickHouseClient:
     # stock_info_table = 'stock_info'
     
-    def get_schema(self, stock_info_table):
+    def get_schema_code_list(self, stock_info_table):
+        stock_info_table_schema = f'''
+            CREATE TABLE IF NOT EXISTS {stock_info_table} (
+                code String,
+                market String,
+                name String,
+                listing_date UInt32,
+                tdx_dycode String,						
+                tdx_dyname String,
+                rs_hycode_sim String,
+                rs_hyname String,
+                blockzscode String,
+                underly_setcode String,
+                underly_code String
+            ) ENGINE = MergeTree()
+            ORDER BY code
+            '''
+        return stock_info_table_schema
+
+    def get_schema_divid_factors(self, stock_info_table):
         stock_info_table_schema = f'''
             CREATE TABLE IF NOT EXISTS {stock_info_table} (
                 code String,

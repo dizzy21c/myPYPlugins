@@ -46,7 +46,7 @@ def get_stock_list(market = '5'):
 
 # 插入（自动按列对应）
 def read_import_data(table_info = 'stock_list', market = '5'):
-    client.new_table(table_info, client.get_schema(table_info))
+    client.new_table(table_info, client.get_schema_code_list(table_info))
     client.insert_data(table_info, get_stock_list(market))
 
 read_import_data('stock_list', '5')
