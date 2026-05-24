@@ -37,6 +37,18 @@ class ClickHouseClient:
             ORDER BY (code, ex_div_date)
             '''
         return schema
+
+    def get_schema_gb_info(self, table_name):
+        schema = f'''
+            CREATE TABLE IF NOT EXISTS {table_name} (
+                code String,
+                gb_date Date,
+                Zgb Float64,
+                Ltgb Float64
+            ) ENGINE = MergeTree()
+            ORDER BY (code, gb_date)
+            '''
+        return schema
     
     def __init__(self, host='localhost', port = 8123, user='stock_user', password='stock_pass', database='stock_db'):
         # ===================== 1. 连接 ClickHouse =====================
