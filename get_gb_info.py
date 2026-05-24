@@ -66,8 +66,8 @@ def get_and_save_gb_info(
         fdc = tq.get_stock_info(stock_code=stock_code, field_list=field_list)
         start_date = fdc['J_start']
 
-        if not start_date:
-            print(f"[{i+1}/{total}] {stock_code} 无上市日期，跳过")
+        if not start_date or len(start_date) != 8 or not start_date.isdigit():
+            print(f"[{i+1}/{total}] {stock_code} 无上市日期或日期无效({start_date})，跳过")
             continue
 
         # 增量起始日期和上条股本：已有数据则从最后一次日期之后开始查
@@ -78,8 +78,15 @@ def get_and_save_gb_info(
                 if hasattr(cutoff, 'to_pydatetime'):
                     cutoff = cutoff.to_pydatetime()
                 query_start = pd.to_datetime(cutoff).strftime('%Y%m%d')
+                # 增量从下一天开始，避免重复
+                query_start_dt = datetime.strptime(query_start, '%Y%m%d') + timedelta(days=1)
+                query_start = query_start_dt.strftime('%Y%m%d')
 
         today = datetime.today().strftime('%Y%m%d')
+        # 确保 query_start 格式正确
+        if not query_start or len(query_start) != 8 or not query_start.isdigit():
+            print(f"[{i+1}/{total}] {stock_code} 起始日期无效({query_start})，跳过")
+            continue
         workdays = get_workdays(query_start, today)
         if not workdays:
             print(f"[{i+1}/{total}] {stock_code} 无新数据")
@@ -144,4 +151,4 @@ def get_and_save_gb_info(
 
 
 if __name__ == '__main__':
-    get_and_save_gb_info(market='5', table_name='gb_info_sh', test_mode=True)
+    get_and_save_gb_info(market='5', table_name='gb_info_sh', test_mode=False)
