@@ -1,7 +1,10 @@
 from tqcenter import tq
 import pandas as pd
-tq.initialize(__file__)
+from datetime import datetime  
 
+print(datetime.now(), "new")     
+tq.initialize(__file__)
+print(datetime.now(), "new-data12")
 # divid_factors = tq.get_divid_factors(
 #         stock_code='688318.SH',
 #         start_time='',
@@ -191,6 +194,10 @@ def adjust_stock_data(
 
 
 if __name__ == '__main__':
-    adjusted = adjust_stock_data('000001.SZ', 'back', count=300, start_time='2024-10-10')
-    print("new-data", adjusted)
+    start_t = datetime.now()
+    adjusted = adjust_stock_data('000001.SZ', 'back', count=300, start_time='19900101')
+    end_t = datetime.now()
+    print(datetime.now(), 'get_dataE spent:{}'.format((end_t - start_t)))
+    
+    print(datetime.now(), "new-data", adjusted)
 
