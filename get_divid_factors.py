@@ -13,22 +13,24 @@ print(datetime.now(), "new-data12")
 
 
 def adjust_stock_data(
-    # stock_data: pd.DataFrame,
     stock_code: str,
     dividend_type: str = 'front',
+    stock_data: pd.DataFrame = None,
+    divid_factors: pd.DataFrame = None,
     context_stock_data: pd.DataFrame = None,
     start_time: str = '',
     end_time: str = '',
-    count = 200 ,
+    count = 200,
     period = '1d'
 ) -> pd.DataFrame:
     """
     对未复权的原始股票数据进行复权调整。
 
     参数:
-        stock_data: 原始未复权K线数据（来自 formula_format_data，Date为索引）
         stock_code: 股票代码，如 '688318.SH'
         dividend_type: 复权类型，'front' 前复权，'back' 后复权，'none' 不复权
+        stock_data: 原始未复权K线数据（来自 formula_format_data，Date为索引），可空
+        divid_factors: 预获取的除权除息数据（来自 get_divid_factors），可空
         context_stock_data: 历史上下文K线数据（用于除权日在 stock_data 范围之前的场景）
         start_time: 除权数据查询起始时间，默认为空表示全部
         end_time: 除权数据查询结束时间，默认为空表示到现在
@@ -43,9 +45,11 @@ def adjust_stock_data(
         前复权因子: factor = P_ex / P_close
         后复权因子: factor = P_close / P_ex
     """
-    test_md = tq.get_market_data(stock_list=[stock_code], count=count, period=period)
-    format_md = tq.formula_format_data(test_md)
-    stock_data = pd.DataFrame(format_md[stock_code])
+    # 1. 获取市场数据（优先使用外部传入）
+    if stock_data is None:
+        test_md = tq.get_market_data(stock_list=[stock_code], count=count, period=period)
+        format_md = tq.formula_format_data(test_md)
+        stock_data = pd.DataFrame(format_md[stock_code])
     print("orgdata:", stock_data.head())
     print("orgdata:", stock_data.tail())
 
@@ -53,27 +57,25 @@ def adjust_stock_data(
     if dt == 'none':
         return stock_data.copy()
 
-    # 1. 获取除权除息数据（仅取 category/Type=1 的事件）
-    df_factors = tq.get_divid_factors(
-        stock_code=stock_code,
-        start_time=start_time,
-        end_time=end_time,
-    )
+    # 2. 获取除权除息数据（优先使用外部传入）
+    if divid_factors is None:
+        divid_factors = tq.get_divid_factors(
+            stock_code=stock_code,
+            start_time=start_time,
+            end_time=end_time,
+        )
 
-
-    if df_factors.empty:
+    if divid_factors.empty:
         return stock_data.copy()
 
     # 过滤出除权除息事件（Type=1）
-    df_factors = df_factors[df_factors['Type'] == "1"]
-    # print("df_factors:", df_factors)
-
-    if df_factors.empty:
+    divid_factors = divid_factors[divid_factors['Type'] == "1"]
+    if divid_factors.empty:
         return stock_data.copy()
 
-    df_factors = df_factors.sort_index()  # 按日期升序
-    print("df_factors:", df_factors)
-    # 2. 构建日期到因子的映射
+    divid_factors = divid_factors.sort_index()  # 按日期升序
+    # print("df_factors:", divid_factors)
+    # 3. 构建日期到因子的映射
     #    使用 close_before（事件前收盘价）计算前复权因子
     #    合并 stock_data 和 context_stock_data 用于查找 close_before
     if context_stock_data is not None:
@@ -88,12 +90,11 @@ def adjust_stock_data(
         return str(idx).replace('-', '')[:8]
 
     combined_dates = [to_date_key(d) for d in combined['Date']]
-    # print("combined_dates:", combined_dates)
     combined_close = combined['Close'].values
 
     factor_map = {}  # date_key -> factor
 
-    for date_idx in df_factors.index:
+    for date_idx in divid_factors.index:
         date_key = to_date_key(date_idx)
         # print("date_key:", date_key)
         # 在 combined 中找日期 < date_key 的最后一条记录的收盘价
@@ -107,7 +108,7 @@ def adjust_stock_data(
         if close_before is None or close_before <= 0:
             continue
 
-        row = df_factors.loc[date_idx]
+        row = divid_factors.loc[date_idx]
 
         # 字段单位转换（与 tdxrs 算法一致）
         # Bonus: 元/10股 -> 元/股
@@ -194,10 +195,21 @@ def adjust_stock_data(
 
 
 if __name__ == '__main__':
+    stock_code = '000001.SZ'
+    start_time = '19900101'
+
+
+    # 预获取市场数据和除权因子
+    test_md = tq.get_market_data(stock_list=[stock_code], count=300, period='1d')
+    format_md = tq.formula_format_data(test_md)
+    stock_data = pd.DataFrame(format_md[stock_code])
+
+    divid_factors = tq.get_divid_factors(stock_code=stock_code, start_time=start_time, end_time='')
+
+    # 将预获取的数据传入函数
     start_t = datetime.now()
-    adjusted = adjust_stock_data('000001.SZ', 'back', count=300, start_time='19900101')
+    adjusted = adjust_stock_data(stock_code, 'front', stock_data=stock_data, divid_factors=divid_factors)
     end_t = datetime.now()
     print(datetime.now(), 'get_dataE spent:{}'.format((end_t - start_t)))
-    
     print(datetime.now(), "new-data", adjusted)
 
