@@ -23,24 +23,20 @@ class ClickHouseClient:
             '''
         return stock_info_table_schema
 
-    def get_schema_divid_factors(self, stock_info_table):
-        stock_info_table_schema = f'''
-            CREATE TABLE IF NOT EXISTS {stock_info_table} (
+    def get_schema_divid_factors(self, table_name):
+        schema = f'''
+            CREATE TABLE IF NOT EXISTS {table_name} (
                 code String,
-                market String,
-                name String,
-                listing_date UInt32,
-                tdx_dycode String,						
-                tdx_dyname String,
-                rs_hycode_sim String,
-                rs_hyname String,
-                blockzscode String,
-                underly_setcode String,
-                underly_code String
+                ex_div_date Date,
+                Bonus Float64,
+                ShareBonus Float64,
+                Allotment Float64,
+                AllotPrice Float64,
+                Type String
             ) ENGINE = MergeTree()
-            ORDER BY code
+            ORDER BY (code, ex_div_date)
             '''
-        return stock_info_table_schema
+        return schema
     
     def __init__(self, host='localhost', port = 8123, user='stock_user', password='stock_pass', database='stock_db'):
         # ===================== 1. 连接 ClickHouse =====================
@@ -53,7 +49,17 @@ class ClickHouseClient:
         )
         
     def get_data(self, sql):
-        return self.client.execute(sql)
+        return self.client.query(sql).result_rows
+
+    def get_last_ex_div_date(self, table_name, code):
+        """查询某只股票已保存的最新除权日期，返回字符串或空字符串"""
+        result = self.client.query(f"SELECT max(ex_div_date) FROM {table_name} WHERE code = '{code}'")
+        rows = result.result_rows
+        if rows and rows[0][0]:
+            if hasattr(rows[0][0], 'strftime'):
+                return rows[0][0].strftime('%Y-%m-%d')
+            return str(rows[0][0])
+        return ''
     
     def new_table(self, table_name, createSql, drop = True):
         if drop:

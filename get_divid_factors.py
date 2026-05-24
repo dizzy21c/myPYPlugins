@@ -69,7 +69,7 @@ def adjust_stock_data(
         return stock_data.copy()
 
     df_factors = df_factors.sort_index()  # 按日期升序
-
+    print("df_factors:", df_factors)
     # 2. 构建日期到因子的映射
     #    使用 close_before（事件前收盘价）计算前复权因子
     #    合并 stock_data 和 context_stock_data 用于查找 close_before
@@ -191,6 +191,6 @@ def adjust_stock_data(
 
 
 if __name__ == '__main__':
-    adjusted = adjust_stock_data('600718.SH', 'back', count=300)
+    adjusted = adjust_stock_data('000001.SZ', 'back', count=300, start_time='2024-10-10')
     print("new-data", adjusted)
 
