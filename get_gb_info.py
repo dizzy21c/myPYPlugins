@@ -7,11 +7,11 @@ from libClickhouse import ClickHouseClient
 tq.initialize(__file__)
 
 
-def get_workdays(start_date: str, end_date: str) -> list:
+def get_workdays(start_date0: str, start_date: str, end_date: str) -> list:
     """生成 start_date 到 end_date 之间的所有工作日（周一至周五）"""
     start = datetime.strptime(start_date, '%Y%m%d')
     end = datetime.strptime(end_date, '%Y%m%d')
-    workdays = []
+    workdays = [start_date0]
     current = start
     while current <= end:
         if current.weekday() < 5:  # Monday=0, Friday=4
@@ -87,7 +87,7 @@ def get_and_save_gb_info(
         if not query_start or len(query_start) != 8 or not query_start.isdigit():
             print(f"[{i+1}/{total}] {stock_code} 起始日期无效({query_start})，跳过")
             continue
-        workdays = get_workdays(query_start, today)
+        workdays = get_workdays(start_date, query_start, today)
         if not workdays:
             print(f"[{i+1}/{total}] {stock_code} 无新数据")
             continue
@@ -101,9 +101,12 @@ def get_and_save_gb_info(
 
         for j in range(0, len(workdays), BATCH_SIZE):
             batch_dates = workdays[j:j+BATCH_SIZE]
+            ## TODO get_gb_info 存在bug，必须传入一个没有变化的历史数据。否则会出现数据异常
             gb_info = tq.get_gb_info(stock_code=stock_code, date_list=batch_dates, count=len(batch_dates))
             if gb_info:
                 for idx, date in enumerate(batch_dates):
+                    if idx == 0:
+                        continue
                     info = gb_info[idx] if idx < len(gb_info) else {}
                     zgb = info.get('Zgb')
                     ltgb = info.get('Ltgb')
@@ -151,4 +154,4 @@ def get_and_save_gb_info(
 
 
 if __name__ == '__main__':
-    get_and_save_gb_info(market='5', table_name='gb_info_sh', test_mode=False)
+    get_and_save_gb_info(market='5', table_name='gb_info_sh', test_mode=True)
