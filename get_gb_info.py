@@ -154,4 +154,4 @@ def get_and_save_gb_info(
 
 
 if __name__ == '__main__':
-    get_and_save_gb_info(market='5', table_name='gb_info_sh', test_mode=True)
+    get_and_save_gb_info(market='5', table_name='gb_info_sh', test_mode=False)
