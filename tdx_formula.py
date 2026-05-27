@@ -1,73 +1,78 @@
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from tqcenter import tq
 from datetime import datetime
 tq.initialize(__file__)
 
-# test_md = tq.get_market_data(stock_list=['688318.SH'], count=10, period='1d')
-# format_md = tq.formula_format_data(test_md)
-# print(format_md)
-
-# formula_set_k = tq.formula_set_data(stock_code='688318.SH', stock_period='1d', stock_data=format_md['688318.SH'], count=len(format_md['688318.SH']))
-# print(formula_set_k)
-
-# formula_set_res = tq.formula_set_data_info(stock_code='688318.SH',stock_period='1d', count=100,dividend_type=1)
-# print(formula_set_res)
-
-# #技术指标公式MACD
-# formula_zb = tq.formula_zb(formula_name='MACD', formula_arg='12,26,9')
-# print(formula_zb)
-# #条件选股公式UPN
-# formula_xg = tq.formula_xg(formula_name='UPN', formula_arg='3')
-# print(formula_xg)
-# #专家系统公式CCI
-# formula_exp = tq.formula_zb(formula_name='CCI', formula_arg='12')
-# print(formula_exp)
-
-stock_list = tq.get_stock_list("5")
-# print("stock_list: ", stock_list)
-def calc_xg_format(stock_list):
+def calc_xg_format(tq, stock_list):
+    """对给定股票列表执行公式计算，返回满足条件的股票代码列表"""
     mul_xg_res = tq.formula_process_mul_xg(
         formula_name='21PP强突破',
         formula_arg='',
         return_count=1,
         return_date=True,
-        stock_list=stock_list, #['601127.SH','600160.SH','600115.SH','000409.SZ','000510.SZ'],
+        stock_list=stock_list,
         stock_period='1d',
         count=200,
         dividend_type=1)
-    # print(mul_xg_res)
     ret = []
     for x in mul_xg_res:
         xv = mul_xg_res[x]
         if x == 'ErrorId':
             continue
-        # print(xv)
-        # print(mul_xg_res[x])
         for y in xv:
             yitem = (xv[y][-1])
-        #     # print(yitem)
             if yitem['Value'] == '1':
-                # print(x, y, yitem['Date'])
                 ret.append(x)
-    
     return ret
-            
-# calc_format()
 
-def calc_xg():
+def init_tq_in_worker():
+    """子进程初始化时重新初始化 tq 对象（C扩展不可跨进程传递）"""
+    # import tqcenter
+    # tqcenter.tq.initialize(__file__)
+    # global tq
+    # tq = tqcenter.tq
+    pass
+
+def calc_xg(tq):
+    """多进程并行执行选股计算，汇总后统一发送板块"""
+    stock_list = tq.get_stock_list("5")
     len1 = len(stock_list)
-    loop = 100
-    for i in range(0, len1, loop):
-        ret = calc_xg_format(stock_list[i:i+loop])
-        # print(ret)
-        if ret == []:
-            continue
-        zxg_result = tq.send_user_block(block_code='CSBK4', stocks=ret)
+    loop = 400
+    batch_size = 8  # 进程池大小
 
-create_ptr = tq.create_sector(block_code='CSBK4', block_name='测试板块4')
+    # 分批：每批100只股票
+    batches = [stock_list[i:i+loop] for i in range(0, len1, loop)]
 
-t = datetime.now()
-print("start", t)
-calc_xg()
-print("end", datetime.now(), datetime.now() - t)
+    all_results = []
+
+    # 使用进程池并行执行各批次
+    with ProcessPoolExecutor(
+        max_workers=min(batch_size, len(batches)),
+        initializer=init_tq_in_worker
+    ) as executor:
+        futures = {executor.submit(calc_xg_format, tq, batch): batch for batch in batches}
+        for future in as_completed(futures):
+            batch = futures[future]
+            try:
+                ret = future.result()
+                if ret:
+                    all_results.extend(ret)
+                    print(f"batch {batch[0]}~{batch[-1]}: {len(ret)} results")
+            except Exception as e:
+                print(f"batch {batch[0]}~{batch[-1]} error: {e}")
+
+    # 合并去重后一次性发送板块
+    if all_results:
+        unique_results = list(set(all_results))
+        zxg_result = tq.send_user_block(block_code='CSBK4', stocks=unique_results)
+        print(f"total {len(unique_results)} unique stocks sent to block")
+
+if __name__ == '__main__':
+    create_ptr = tq.create_sector(block_code='CSBK4', block_name='测试板块4')
+
+    t = datetime.now()
+    print("start", t)
+    calc_xg(tq)
+    print("end", datetime.now(), datetime.now() - t)
 # formule_all = tq.formula_get_all(formula_type=0)
 # print(formule_all)
