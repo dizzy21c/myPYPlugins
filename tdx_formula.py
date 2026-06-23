@@ -1,4 +1,4 @@
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqcenter import tq
 from datetime import datetime
 tq.initialize(__file__)
@@ -34,21 +34,20 @@ def init_tq_in_worker():
     pass
 
 def calc_xg(tq):
-    """多进程并行执行选股计算，汇总后统一发送板块"""
+    """多线程并行执行选股计算，汇总后统一发送板块"""
     stock_list = tq.get_stock_list("5")
     len1 = len(stock_list)
     loop = 400
-    batch_size = 8  # 进程池大小
+    batch_size = 8  # 线程池大小
 
-    # 分批：每批100只股票
+    # 分批
     batches = [stock_list[i:i+loop] for i in range(0, len1, loop)]
 
     all_results = []
 
-    # 使用进程池并行执行各批次
-    with ProcessPoolExecutor(
-        max_workers=min(batch_size, len(batches)),
-        initializer=init_tq_in_worker
+    # 使用线程池并行执行各批次
+    with ThreadPoolExecutor(
+        max_workers=min(batch_size, len(batches))
     ) as executor:
         futures = {executor.submit(calc_xg_format, tq, batch): batch for batch in batches}
         for future in as_completed(futures):
